@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10251f">
+<title>パチンコ稼働計算</title>
+<style>
+:root{color-scheme:dark;--bg:#101816;--panel:#1a2722;--muted:#a8b8af;--line:#34483e;--accent:#a8e6bd;--ink:#f2f7f3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:620px;margin:auto}.hero{padding:22px 4px 14px}.hero h1{font-size:23px;margin:0 0 6px}.hero p{margin:0;color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;margin:8px 0 14px}.tab{flex:1;padding:12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-weight:700}.tab.active{background:#244536;border-color:var(--accent);color:#dff9e8}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}.card h2{font-size:17px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:flex;flex-direction:column;gap:6px;min-width:0}.field label{font-size:12px;color:var(--muted)}input{width:100%;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1915;color:var(--ink);font-size:17px}
+.full{grid-column:1/-1}.result{background:#0e1c15;border:1px solid #3b614b;border-radius:13px;padding:14px;margin-top:14px}.result small{color:var(--muted)}.big{font-size:30px;font-weight:800;color:var(--accent);margin:4px 0}.stats{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #26392f;font-size:14px}.muted{color:var(--muted);font-size:12px;line-height:1.55}
+button.action{padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:#26382f;color:var(--ink);font-weight:700;margin:8px 6px 0 0}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.rows .field label{font-size:12px}
+.hidden{display:none!important}.note{font-size:12px;color:var(--muted);line-height:1.6}
+@media(min-width:520px){.rows{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero"><h1>パチンコ稼働計算</h1><p>回転率の平均と、ボーダー基準の期待時給をすぐ計算。</p></header>
+<div class="tabs"><button class="tab active" id="tab-rate">回転率計算</button><button class="tab" id="tab-hour">期待時給</button></div>
+
+<section id="rate">
+<div class="card">
+<h2>1000円ごとの回転数</h2>
+<p class="note">各1000円で回った回転数を入力。空欄は平均から除外するよ。</p>
+<div class="rows" id="rotation-inputs"></div>
+<div class="result"><small>平均回転率（250玉あたり）</small><div class="big" id="rate250">-- 回</div><div class="stats"><span>1000円あたり平均</span><b id="rate1000">-- 回</b></div><div class="stats"><span>合計回転数 / 入力件数</span><b id="rate-total">--</b></div></div>
+<button class="action" id="clear-rate">入力を消去</button><button class="action" id="copy-rate">結果をコピー</button>
+</div>
+</section>
+
+<section id="hour" class="hidden">
+<div class="card">
+<h2>期待時給シミュレーション</h2>
+<div class="grid">
+<div class="field"><label for="border">ボーダー（回 / 250玉）</label><input id="border" type="number" step="0.1" value="16.8"></div>
+<div class="field"><label for="plus">ボーダーとの差（回）</label><input id="plus" type="number" step="0.1" value="1"></div>
+<div class="field"><label for="spins">1時間の通常回転数</label><input id="spins" type="number" step="1" value="200"></div>
+<div class="field"><label for="loan">貸玉料金（円 / 玉）</label><input id="loan" type="number" step="0.01" value="4"></div>
+<div class="field"><label for="hold">持ち玉比率（%）</label><input id="hold" type="number" step="1" value="100"></div>
+<div class="field"><label for="exchange">持ち玉の交換単価（円 / 玉）</label><input id="exchange" type="number" step="0.01" value="3.57"></div>
+<div class="field"><label for="adjust">時短などの補正（円 / 時間）</label><input id="adjust" type="number" step="10" value="0"></div>
+</div>
+<div class="result"><small>概算期待時給</small><div class="big" id="hourly">-- 円</div><div class="stats"><span>実回転率</span><b id="actual">-- 回 / 250玉</b></div><div class="stats"><span>通常時の概算期待収支</span><b id="base-ev">-- 円 / 時間</b></div><div class="stats"><span>補正込み</span><b id="total-ev">-- 円 / 時間</b></div></div>
+<p class="note">概算式：{(実回転率 ÷ ボーダー) − 1} × 250玉 × 貸玉単価 × (1時間の通常回転数 ÷ 実回転率)。持ち玉比率と交換単価を使い、現金投資分・持ち玉分の玉単価を簡易加重。ボーダーは入力した貸玉・交換条件に対応した値を使ってね。時短増減などは「補正」に円換算して加算。厳密な期待値には機種スペック・電サポ・出玉・通常時以外の時間も必要。</p>
+<button class="action" id="reset-hour">初期値に戻す</button><button class="action" id="copy-hour">結果をコピー</button>
+</div>
+</section>
+<p class="note">入力内容はこの端末のブラウザ内に保存されるよ（対応ブラウザの場合）。このページをホーム画面に追加するには、Safariで開いたページの共有メニューから「ホーム画面に追加」を選んでね。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function switchTab(which){$('rate').classList.toggle('hidden',which!=='rate');$('hour').classList.toggle('hidden',which!=='hour');$('tab-rate').classList.toggle('active',which==='rate');$('tab-hour').classList.toggle('active',which==='hour')}
+$('tab-rate').onclick=()=>switchTab('rate');$('tab-hour').onclick=()=>switchTab('hour');
+const inputs=$('rotation-inputs');
+for(let i=0;i<20;i++){let d=document.createElement('div');d.className='field';let l=document.createElement('label');l.textContent=`${i+1}回目（1000円）`;let x=document.createElement('input');x.type='number';x.min='0';x.step='1';x.placeholder='回転数';x.inputMode='decimal';x.id='r'+i;x.addEventListener('input',calcRate);d.append(l,x);inputs.append(d)}
+function calcRate(){let a=Array.from({length:20},(_,i)=>$('r'+i).value.trim()).filter(v=>v!=='').map(Number).filter(v=>Number.isFinite(v)&&v>=0);let sum=a.reduce((x,y)=>x+y,0),avg=a.length?sum/a.length:0;$('rate250').textContent=a.length?(avg*4).toFixed(2)+' 回':'-- 回';$('rate1000').textContent=a.length?avg.toFixed(2)+' 回':'-- 回';$('rate-total').textContent=a.length?`${sum.toFixed(1)} 回 / ${a.length} 件`:'--';localStorage.setItem('pachinkoRates',JSON.stringify(Array.from({length:20},(_,i)=>$('r'+i).value)))}
+try{let saved=JSON.parse(localStorage.getItem('pachinkoRates')||'[]');saved.forEach((v,i)=>{if(i<20)$('r'+i).value=v})}catch(e){}calcRate();
+$('clear-rate').onclick=()=>{for(let i=0;i<20;i++)$('r'+i).value='';calcRate()};
+$('copy-rate').onclick=()=>{let a=Array.from({length:20},(_,i)=>$('r'+i).value).filter(v=>v.trim()!=='').map(Number);let avg=a.length?a.reduce((x,y)=>x+y,0)/a.length:0;navigator.clipboard?.writeText(`平均 ${avg.toFixed(2)}回/1000円\n${(avg*4).toFixed(2)}回/250玉`).then(()=>alert('コピーしたよ')).catch(()=>alert('コピーできない場合は画面の数値を使ってね'))};
+const ids=['border','plus','spins','loan','hold','exchange','adjust'];function calcHour(){let v=Object.fromEntries(ids.map(id=>[id,Number($(id).value)]));let good=ids.every(id=>$ (id).value.trim()!==''&&Number.isFinite(v[id]))&&v.border>0&&v.border+v.plus>0&&v.spins>=0&&v.loan>0&&v.hold>=0&&v.hold<=100; if(!good){$('hourly').textContent='入力を確認';return}let actual=v.border+v.plus;let cashShare=(100-v.hold)/100;let effectiveCost=v.loan*cashShare;let base=(v.plus/v.border)*250*effectiveCost*(v.spins/actual);let total=base+v.adjust;$('actual').textContent=actual.toFixed(2)+' 回 / 250玉';$('base-ev').textContent=Math.round(base).toLocaleString()+' 円';$('total-ev').textContent=Math.round(total).toLocaleString()+' 円';$('hourly').textContent=Math.round(total).toLocaleString()+' 円';localStorage.setItem('pachinkoHour',JSON.stringify(v))}
+ids.forEach(id=>$(id).addEventListener('input',calcHour));
+$('reset-hour').onclick=()=>{let defaults={border:16.8,plus:1,spins:200,loan:4,hold:100,exchange:3.57,adjust:0};for(let [k,v] of Object.entries(defaults))$(k).value=v;calcHour()};
+try{let saved=JSON.parse(localStorage.getItem('pachinkoHour')||'null');if(saved)ids.forEach(id=>{if(saved[id]!==undefined)$(id).value=saved[id]})}catch(e){}calcHour();
+$('copy-hour').onclick=()=>navigator.clipboard?.writeText(`概算期待時給: ${$('hourly').textContent}\n実回転率: ${$('actual').textContent}\n通常時期待収支: ${$('base-ev').textContent}`).then(()=>alert('コピーしたよ')).catch(()=>alert('コピーできない場合は画面の数値を使ってね'));
+</script>
+</body></html>
